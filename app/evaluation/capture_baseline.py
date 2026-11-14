@@ -156,7 +156,7 @@ split: Split = "dev") -> PredictionRun:
     notes["finished_at_utc"] = datetime.now(timezone.utc).isoformat()
     return PredictionRun(
         schema_version=1, dataset_id=dataset.dataset_id, dataset_sha256=dataset_fingerprint(dataset),
-        split="dev", run_id=run_id, source="observed", metadata=notes, cases=rows,
+        split=split, run_id=run_id, source="observed", metadata=notes, cases=rows,
     )
 
 

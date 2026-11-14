@@ -12,7 +12,7 @@ from app.models.schemas import (
     SearchCriteria
 )
 
-from app.services import poc_evaluation_service
+from app.services.poc_evaluation_service import poc_evaluation_service
 from app.services.job_service import job_service
 from app.services.analysis_service import analysis_service
 from app.services.relevance_service import (
@@ -174,7 +174,7 @@ def evaluate_poc(job_id: UUID) -> POCEvaluation:
 
     analysis = JobAnalysis.model_validate(snapshot.analysis)
     proposal = POCProposal.model_validate(snapshot.proposal)
-    evaluation = POCEvaluation.model_validate(poc_evaluation_service.evaluate(analysis, proposal))
+    evaluation = POCEvaluation.model_validate(poc_evaluation_service.evaluate(analysis,proposal))
     poc_evaluation_service.repository.add(job_id, snapshot.id, analysis, evaluation)
     return evaluation
 
