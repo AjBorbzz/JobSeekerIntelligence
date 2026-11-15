@@ -7,7 +7,21 @@ __pycache__/
 
 /MDs/
 
-data/*
 
 /reports/
 /eval_runs/
+
+.pytest_cache/
+/.venv/
+.DS_Store
+/.env
+/.env.*
+!/.env.example
+/data/
+
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*

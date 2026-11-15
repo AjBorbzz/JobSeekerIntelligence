@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Job Intelligence</title>
+  <link rel="stylesheet" href="/ui/assets/styles.css">
+  <script src="/ui/assets/app.js" defer></script>
+<script src="/ui/assets/poc.js" defer></script>
+<script src="/ui/assets/saved.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="intro">
+      <p class="eyebrow">LOCAL WORKSPACE</p>
+      <h1>Job Intelligence</h1>
+      <p>Paste a job description to extract requirements and read the evidence behind them.</p>
+    </header>
+
+    <section class="panel" aria-labelledby="saved-title">
+  <h2 id="saved-title">Saved jobs</h2>
+  <label for="saved-filter">Filter by title or company</label>
+  <input id="saved-filter" type="search" autocomplete="off" disabled>
+  <label for="saved-select">Job to open</label>
+  <select id="saved-select" aria-describedby="saved-message" disabled>
+    <option value="">Choose a saved job</option>
+  </select>
+  <div class="saved-actions">
+    <button id="open-saved" type="button" disabled>Open saved job</button>
+    <button id="refresh-saved" type="button" class="secondary" disabled>Refresh list</button>
+  </div>
+  <p id="saved-message" class="status" role="status" aria-atomic="true"></p>
+</section>
+
+    <section class="panel" aria-labelledby="paste-title">
+      <h2 id="paste-title">Analyze a job description</h2>
+      <p id="job-hint">Paste 20–20,000 characters. Analyze job saves the description to your local job database before running analysis.</p>
+      <form id="job-form" autocomplete="off" novalidate>
+        <label for="job-title">Job title <span class="muted">(optional)</span></label>
+        <input id="job-title" type="text" aria-describedby="job-message">
+        <label for="job-description">Job description</label>
+        <textarea id="job-description" rows="12" required spellcheck="false"
+          aria-describedby="job-hint job-message"
+          placeholder="Paste the responsibilities, requirements, and other details here."></textarea>
+        <div class="actions">
+          <button id="validate-button" type="submit" disabled>Analyze job</button>
+          <span id="job-count" aria-hidden="true">0 characters</span>
+        </div>
+        <p id="job-message" class="status" role="status" aria-atomic="true"></p>
+        <p id="saved-job" class="muted" hidden>Saved job ID: <code id="saved-job-id"></code></p>
+        <button id="new-job" type="button" class="secondary" hidden>Start another job</button>
+      </form>
+      <noscript><p>JavaScript is required to save and analyze a job here.</p></noscript>
+    </section>
+
+    <section id="analysis-panel" class="panel" aria-labelledby="analysis-title" hidden>
+      <h2 id="analysis-title" tabindex="-1">Saved analysis</h2>
+      <div id="analysis-body"></div>
+    </section>
+
+    <section id="poc-panel" class="panel" aria-labelledby="poc-title" hidden>
+  <h2 id="poc-title">Proof of concept</h2>
+  <p class="muted">Generate a proposed project and see which requirements it covers. This does not build the project.</p>
+  <form id="poc-form" autocomplete="off" novalidate>
+    <div class="poc-fields">
+      <div>
+        <label for="poc-query">Search focus</label>
+        <input id="poc-query" type="text" aria-describedby="poc-message">
+      </div>
+      <div>
+        <label for="poc-complexity">Maximum complexity</label>
+        <select id="poc-complexity">
+          <option value="mini">Mini</option>
+          <option value="small" selected>Small</option>
+          <option value="medium">Medium</option>
+        </select>
+      </div>
+    </div>
+    <div class="poc-actions">
+      <button id="generate-poc" type="submit" disabled>Generate POC</button>
+      <button id="evaluate-poc" type="button" class="secondary" disabled>Evaluate POC</button>
+      <button id="check-poc" type="button" class="secondary" disabled>Check saved results</button>
+    </div>
+    <p id="poc-message" class="status" role="status" aria-atomic="true"></p>
+  </form>
+  <div id="poc-result" class="poc-result" hidden></div>
+  <div id="evaluation-result" class="poc-result" hidden></div>
+  <p id="pdf-action" hidden><a id="poc-pdf" target="_blank" rel="noopener">Download saved report (PDF)</a></p>
+</section>
+
+    <section class="panel connection" aria-labelledby="connection-title">
+      <div>
+        <h2 id="connection-title">API connection</h2>
+        <p id="api-message" class="status" role="status" aria-atomic="true">Not checked.</p>
+      </div>
+      <button id="check-api" type="button" class="secondary" disabled>Check connection</button>
+    </section>
+    <footer>Developer tools: <a href="/docs">Swagger API docs</a></footer>
+  </main>
+</body>
+</html>

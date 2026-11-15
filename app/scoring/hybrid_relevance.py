@@ -48,7 +48,7 @@ def skill_match_score(criteria: SearchCriteria, analysis: JobAnalysis) -> tuple[
             "matched_required": [],
             "missing_required": [],
             "matched_preferred": [],
-            "matched_preferred": [],
+            "missing_preferred": [],
         }
 
     job_skills = {
