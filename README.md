@@ -250,7 +250,9 @@ Start FastAPI from the repository root:
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-The server initializes SQLite on startup. Open the [job workspace](http://127.0.0.1:8000/ui) or [Swagger UI](http://127.0.0.1:8000/docs). For a complete local workflow, see [Getting started](GETTING_STARTED.md).
+The server initializes SQLite on startup. The Next.js workspace in `frontend/` connects to this server and runs at `http://127.0.0.1:3000`. See the [frontend setup guide](frontend/README.md).
+
+FastAPI also serves the [original workspace](http://127.0.0.1:8000/ui) and [Swagger UI](http://127.0.0.1:8000/docs). For the local API workflow, see [Getting started](GETTING_STARTED.md).
 
 ---
 
@@ -260,7 +262,7 @@ The server initializes SQLite on startup. Open the [job workspace](http://127.0.
 |---|---|---|
 | `GET` | `/health` | Verify FastAPI service status |
 | `GET` | `/ollama/test` | Verify Ollama connectivity |
-| `POST` | `/jobs/manual` | Create a job manually |
+| `POST` | `/jobs/manual` | Save structured job fields or normalize pasted text with Ollama and save it |
 | `POST` | `/jobs/from-html` | Import a job from pasted HTML |
 | `POST` | `/jobs/search/greenhouse` | Search a Greenhouse job board |
 | `POST` | `/jobs/import/greenhouse` | Save a Greenhouse posting |

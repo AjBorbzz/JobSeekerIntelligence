@@ -3,7 +3,7 @@ from enum import Enum
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 
 class WorkType(str, Enum):
@@ -13,8 +13,7 @@ class WorkType(str, Enum):
     CONTRACT = "contract"
     UNKNOWN = "unknown"
 
-# Data supplied by the user.
-class JobCreate(BaseModel):
+class JobFacts(BaseModel):
     title: str = Field(min_length=2, max_length=200)
     source_url: str | None = None
     company: str | None = Field(default=None, max_length=200)
@@ -22,10 +21,20 @@ class JobCreate(BaseModel):
     hours_per_week: float | None = Field(default=None, ge=0,le=168)
     salary: str | None = None 
     date_updated: date | None = None 
+
+
+class JobCreate(JobFacts):
     job_overview: str = Field(min_length=20,)
+
+
+class PastedJobRequest(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=20_000)]
+
 
 # Job stored inside our application
 class Job(JobCreate):
+    # A pasted source can consist of only a role title.
+    job_overview: str = Field(min_length=2)
     id: UUID
     created_at: datetime
 

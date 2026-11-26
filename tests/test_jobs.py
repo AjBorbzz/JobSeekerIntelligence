@@ -3,7 +3,10 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.llm.job_normalizer import JobNormalizer
 from app.main import app
+from app.models.schemas import JobFacts
+from app.services.job_service import job_service
 
 
 client = TestClient(app)
@@ -55,6 +58,48 @@ def test_invalid_hours():
     )
 
     assert response.status_code == 422
+
+
+def test_pasted_job_normalizes_and_saves_source(monkeypatch):
+    class Model:
+        def generate_structured(self, *, prompt, schema, system_prompt):
+            assert schema is JobFacts
+            assert "Northstar Studio" in prompt
+            assert "only when explicitly stated" in system_prompt
+            return schema(title="Data Analyst", company="Northstar Studio", type_of_work="part_time")
+
+    monkeypatch.setattr(job_service, "normalizer", JobNormalizer(Model()))
+    text = "Data Analyst at Northstar Studio. This is a part-time role."
+    response = client.post("/jobs/manual", json={"text": f"  {text}\n"})
+
+    assert response.status_code == 201
+    saved = response.json()
+    assert saved["title"] == "Data Analyst"
+    assert saved["company"] == "Northstar Studio"
+    assert saved["type_of_work"] == "part_time"
+    assert saved["hours_per_week"] is None
+    assert saved["job_overview"] == text
+    assert client.get(f"/jobs/{saved['id']}").json() == saved
+
+
+def test_pasted_role_can_be_shorter_than_structured_description(monkeypatch):
+    monkeypatch.setattr(job_service.normalizer, "normalize", lambda text: JobFacts(title=text))
+
+    response = client.post("/jobs/manual", json={"text": "ML Engineer"})
+
+    assert response.status_code == 201
+    assert response.json()["job_overview"] == "ML Engineer"
+    assert response.json()["type_of_work"] == "unknown"
+    assert client.post("/jobs/manual", json={"title": "ML Engineer", "job_overview": "ML Engineer"}).status_code == 422
+
+
+def test_pasted_job_is_not_saved_if_ollama_is_unavailable(monkeypatch):
+    def unreachable(text):
+        raise ConnectionError("Ollama offline")
+
+    monkeypatch.setattr(job_service.normalizer, "normalize", unreachable)
+    assert client.post("/jobs/manual", json={"text": "ML Engineer"}).status_code == 503
+    assert client.get("/jobs").json() == []
 
 
 @pytest.mark.parametrize(("route", "payload", "query_location"), [

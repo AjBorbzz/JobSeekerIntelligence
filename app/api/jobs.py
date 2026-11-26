@@ -1,10 +1,15 @@
-from uuid import UUID 
+from uuid import UUID
+
+import httpx
 from fastapi import APIRouter, HTTPException, status, Query
+from ollama import ResponseError
+
+from app.llm.client import OllamaStructuredOutputError
 from app.models.schemas import (
     JobCreate, 
     Job,
     JobAnalysis,
-    JobCreate,
+    PastedJobRequest,
     POCEvaluation,
     SemanticRelevance,
     SemanticRelevanceRequest,
@@ -30,8 +35,16 @@ from app.repositories.relevance_repository import relevance_repository
 router = APIRouter(prefix="/jobs", tags=["jobs"],)
 
 @router.post("/manual", response_model=Job, status_code=status.HTTP_201_CREATED,)
-def create_manual_job(job_data: JobCreate,) -> Job:
-    return job_service.create_job(job_data)
+def create_manual_job(job_data: JobCreate | PastedJobRequest) -> Job:
+    if isinstance(job_data, JobCreate):
+        return job_service.create_job(job_data)
+
+    try:
+        return job_service.create_from_text(job_data.text)
+    except (ConnectionError, httpx.RequestError) as exc:
+        raise HTTPException(503, "Cannot reach Ollama. Start it and try again.") from exc
+    except (OllamaStructuredOutputError, ResponseError) as exc:
+        raise HTTPException(502, "Ollama could not normalize this job. Check the configured model and try again.") from exc
 
 @router.get("", response_model=list[Job],)
 def list_jobs() -> list[Job]:
