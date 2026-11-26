@@ -1,7 +1,9 @@
-from datetime import date, datetime 
-from enum import Enum 
-from uuid import UUID 
-from pydantic import BaseModel, Field 
+from datetime import date, datetime
+from enum import Enum
+from typing import Annotated
+from uuid import UUID
+
+from pydantic import AfterValidator, BaseModel, Field
 
 
 class WorkType(str, Enum):
@@ -73,8 +75,18 @@ class JobAnalysisData(BaseModel):
 class JobAnalysis(JobAnalysisData):
     job_id: UUID
 
+
+def require_nonblank_query(value: str) -> str:
+    if not value.strip():
+        raise ValueError("Search query cannot be blank")
+    return value
+
+
+SearchQuery = Annotated[str, Field(min_length=2, max_length=300), AfterValidator(require_nonblank_query)]
+
+
 class SemanticRelevanceRequest(BaseModel):
-    query: str = Field(min_length=2, max_length=300,)
+    query: SearchQuery
 
 
 class SemanticRelevance(BaseModel):
@@ -86,7 +98,7 @@ class SemanticRelevance(BaseModel):
 
 
 class SearchCriteria(BaseModel):
-    query: str = Field(min_length=2, max_length=300)
+    query: SearchQuery
     required_skills: list[str] = Field(default_factory=list)
     preferred_skills: list[str] = Field(default_factory=list)
     work_types: list[WorkType] = Field(default_factory=list)

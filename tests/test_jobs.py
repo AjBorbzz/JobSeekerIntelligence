@@ -1,3 +1,6 @@
+from uuid import uuid4
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -52,3 +55,15 @@ def test_invalid_hours():
     )
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(("route", "payload", "query_location"), [
+    ("semantic-relevance", {"query": " \t "}, ["body", "query"]),
+    ("relevance", {"query": " \t "}, ["body", "query"]),
+    ("poc", {"criteria": {"query": " \t "}}, ["body", "criteria", "query"]),
+])
+def test_reject_whitespace_only_query(route, payload, query_location):
+    response = client.post(f"/jobs/{uuid4()}/{route}", json=payload)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == query_location

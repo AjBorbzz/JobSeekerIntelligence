@@ -4,7 +4,7 @@ Local AI-powered job analysis, relevance scoring, and interview POC generation s
 
 The project is designed to take a job advertisement, interpret what the employer is actually asking for, measure how relevant the job is to a user's search criteria, and generate a small proof-of-concept project that demonstrates the most important skills and business needs described in the job.
 
-> Development status: **Phases 1–6 implemented.**
+> Development status: **Local UI, SQLite persistence, and the job-to-report workflow are available.**
 > The project is currently a local proof of concept and is not production-ready.
 
 ---
@@ -25,8 +25,6 @@ The complete application is intended to:
 10. Persist searches, jobs, analyses, scores, and project proposals.
 11. Export a final job-intelligence PDF report.
 
-The current implementation covers steps 2–8.
-
 ---
 
 ## Current Capabilities
@@ -37,7 +35,7 @@ Implemented:
 - Ollama connectivity through a dedicated client abstraction.
 - Manual job submission.
 - Pydantic validation for job data.
-- In-memory storage for jobs, analyses, and POC proposals.
+- SQLite storage for jobs, analyses, relevance history, POC proposals, and evaluations.
 - Structured job analysis using `gemma4:12b`.
 - Separation of source facts from AI interpretation.
 - Evidence-backed job analysis.
@@ -54,17 +52,11 @@ Implemented:
 - Active-weight normalization for relevance scores.
 - Structured POC generation using `gemma4:12b`.
 - Job-specific architecture, features, implementation steps, demo scenario, and acceptance criteria.
-- Unit tests that avoid live Ollama calls by using dependency injection and fake clients.
-
-Not yet implemented:
-
 - Independent POC evaluation using `qwen3:8b`.
-- SQLite persistence.
-- Automated HTML parsing and authorized job-source collection.
-- PDF report generation.
-- Labeled evaluation dataset and threshold calibration.
-- Controlled POC revision loop.
-- Production deployment.
+- Import from pasted HTML and collect jobs through the public Greenhouse Job Board API.
+- Browser workspace at `/ui` and PDF report export from saved records.
+- Synthetic evaluation dataset, shortlist calibration tools, and a single-pass POC revision CLI.
+- Unit tests that avoid live Ollama calls by using dependency injection and fake clients.
 
 ---
 
@@ -126,7 +118,7 @@ The application deliberately divides responsibilities:
 | Work constraints | Python |
 | Weighted scoring | Python |
 | POC design | `gemma4:12b` |
-| POC evaluation | Planned: `qwen3:8b` |
+| POC evaluation | `qwen3:8b` and Python coverage scoring |
 
 ---
 
@@ -142,15 +134,10 @@ The application deliberately divides responsibilities:
 | `gemma4:12b` | Job analysis and POC generation |
 | `nomic-embed-text` | Semantic embeddings |
 | NumPy | Vector calculations |
-| Pytest | Automated testing |
-
-Planned:
-
-| Component | Purpose |
-|---|---|
 | `qwen3:8b` | Independent POC evaluator |
-| SQLite | Persistent local storage |
+| SQLite and SQLAlchemy | Persistent local storage |
 | ReportLab | PDF report generation |
+| Pytest | Automated testing |
 
 ---
 
@@ -159,40 +146,20 @@ Planned:
 ```text
 job-intelligence/
 ├── app/
-│   ├── __init__.py
 │   ├── main.py
-│   ├── api/
-│   │   ├── __init__.py
-│   │   └── jobs.py
-│   ├── embeddings/
-│   │   ├── __init__.py
-│   │   └── client.py
-│   ├── llm/
-│   │   ├── __init__.py
-│   │   ├── client.py
-│   │   ├── job_analyzer.py
-│   │   └── poc_generator.py
-│   ├── models/
-│   │   ├── __init__.py
-│   │   └── schemas.py
-│   ├── scoring/
-│   │   ├── __init__.py
-│   │   ├── semantic_relevance.py
-│   │   └── hybrid_relevance.py
-│   └── services/
-│       ├── __init__.py
-│       ├── job_service.py
-│       ├── analysis_service.py
-│       ├── relevance_service.py
-│       ├── hybrid_relevance_service.py
-│       └── poc_service.py
-├── tests/
-│   ├── test_jobs.py
-│   ├── test_analysis_models.py
-│   ├── test_semantic_relevance.py
-│   ├── test_hybrid_relevance.py
-│   └── test_poc_generator.py
-├── pytest.ini
+│   ├── api/             # FastAPI routes
+│   ├── db/              # SQLite engine and tables
+│   ├── embeddings/      # Ollama embedding client
+│   ├── evaluation/      # Evaluation and revision commands
+│   ├── llm/             # Ollama clients and prompts
+│   ├── models/          # Pydantic schemas
+│   ├── reporting/       # PDF rendering
+│   ├── repositories/   # Database operations
+│   ├── scoring/        # Relevance calculations
+│   ├── services/       # Workflow orchestration
+│   ├── sources/        # HTML and Greenhouse adapters
+│   └── web/            # Browser workspace and assets
+├── tests/              # Automated tests and fixtures
 ├── requirements.txt
 └── README.md
 ```
@@ -209,13 +176,13 @@ job-intelligence/
 | 4 | Embeddings and semantic relevance | Implemented |
 | 5 | Hybrid relevance engine | Implemented |
 | 6 | Job-specific POC generator | Implemented |
-| 7 | Independent POC evaluator | Next |
-| 8 | SQLite persistence and job history | Planned |
-| 9 | Job-source abstraction and HTML parsing | Planned |
-| 10 | Authorized job-search integration | Planned |
-| 11 | PDF intelligence report generation | Planned |
-| 12 | Evaluation dataset and accuracy tuning | Planned |
-| 13 | Controlled agentic revision workflow | Planned |
+| 7 | Independent POC evaluator | Implemented |
+| 8 | SQLite persistence and job history | Implemented |
+| 9 | Job-source abstraction and HTML parsing | Implemented |
+| 10 | Authorized job-search integration | Greenhouse |
+| 11 | PDF intelligence report generation | Implemented |
+| 12 | Evaluation dataset and accuracy tuning | Synthetic dataset and calibration tooling |
+| 13 | Controlled POC revision workflow | Single-pass CLI |
 | 14 | Final cleanup and portfolio release | Planned |
 
 ---
@@ -248,18 +215,7 @@ python -m venv .venv
 ## 3. Install dependencies
 
 ```bash
-pip install -r requirements.txt
-```
-
-A current dependency set resembles:
-
-```text
-fastapi
-uvicorn[standard]
-ollama
-pydantic
-numpy
-pytest
+python -m pip install -r requirements.txt
 ```
 
 ## 4. Verify Ollama models
@@ -273,6 +229,7 @@ The current implementation requires:
 ```text
 gemma4:12b
 nomic-embed-text:latest
+qwen3:8b
 ```
 
 Pull them if necessary:
@@ -280,6 +237,7 @@ Pull them if necessary:
 ```bash
 ollama pull gemma4:12b
 ollama pull nomic-embed-text
+ollama pull qwen3:8b
 ```
 
 ---
@@ -289,20 +247,10 @@ ollama pull nomic-embed-text
 Start FastAPI from the repository root:
 
 ```bash
-uvicorn app.main:app --reload
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open Swagger UI:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-Base URL:
-
-```text
-http://127.0.0.1:8000
-```
+The server initializes SQLite on startup. Open the [job workspace](http://127.0.0.1:8000/ui) or [Swagger UI](http://127.0.0.1:8000/docs). For a complete local workflow, see [Getting started](GETTING_STARTED.md).
 
 ---
 
@@ -313,14 +261,21 @@ http://127.0.0.1:8000
 | `GET` | `/health` | Verify FastAPI service status |
 | `GET` | `/ollama/test` | Verify Ollama connectivity |
 | `POST` | `/jobs/manual` | Create a job manually |
+| `POST` | `/jobs/from-html` | Import a job from pasted HTML |
+| `POST` | `/jobs/search/greenhouse` | Search a Greenhouse job board |
+| `POST` | `/jobs/import/greenhouse` | Save a Greenhouse posting |
 | `GET` | `/jobs` | List stored jobs |
 | `GET` | `/jobs/{job_id}` | Retrieve one job |
 | `POST` | `/jobs/{job_id}/analyze` | Analyze a job with Gemma |
 | `GET` | `/jobs/{job_id}/analysis` | Retrieve stored analysis |
 | `POST` | `/jobs/{job_id}/semantic-relevance` | Calculate embedding similarity |
 | `POST` | `/jobs/{job_id}/relevance` | Calculate hybrid relevance |
+| `GET` | `/jobs/{job_id}/relevance-history` | Retrieve saved relevance runs |
 | `POST` | `/jobs/{job_id}/poc` | Generate a job-specific POC |
 | `GET` | `/jobs/{job_id}/poc` | Retrieve generated POC |
+| `POST` | `/jobs/{job_id}/poc/evaluate` | Evaluate the latest saved POC |
+| `GET` | `/jobs/{job_id}/poc/evaluation` | Retrieve the latest proposal's evaluation |
+| `GET` | `/jobs/{job_id}/report.pdf` | Download a report from saved records |
 
 ---
 
@@ -618,14 +573,6 @@ Run:
 python -m pytest -v
 ```
 
-`pytest.ini`:
-
-```ini
-[pytest]
-pythonpath = .
-testpaths = tests
-```
-
 Current tests cover:
 
 - manual job creation
@@ -642,8 +589,10 @@ Current tests cover:
 - work constraints
 - weight normalization
 - hybrid relevance service
-- structured POC generation
-- POC service orchestration
+- job, analysis, relevance, proposal, and evaluation persistence
+- HTML and Greenhouse imports
+- PDF export and web routes
+- dataset scoring, calibration, held-out evaluation, and POC revision
 
 Normal unit tests should not depend on a running Ollama server. Production clients are replaced with fake clients during unit testing.
 
@@ -651,28 +600,16 @@ Normal unit tests should not depend on a running Ollama server. Production clien
 
 # Current Storage Model
 
-Storage is currently process-local:
-
-```text
-dict[UUID, Job]
-dict[UUID, JobAnalysis]
-dict[UUID, POCProposal]
-```
-
-Restarting FastAPI deletes all records. This is intentional during the early phases. Phase 8 will replace in-memory storage with SQLite.
+The app stores records in `data/job_intelligence.db`. Jobs and saved results persist across restarts. The latest job analysis is updated in place, while relevance runs and POC proposals are saved as separate records. POC evaluations are linked to the specific proposal they scored.
 
 ---
 
 # Known Issues and Limitations
 
-- Jobs, analyses, and POCs are stored only in memory.
 - Synchronous LLM requests block until local inference completes.
-- Relevance scoring is reproducible but not yet statistically calibrated.
+- The small synthetic evaluation dataset supports development checks. It gives limited evidence about performance on real job listings.
 - Skill aliases currently cover only limited equivalent terms.
-- Generated POCs are not yet independently evaluated.
-- There is no authentication, authorization, rate limiting, or multi-user isolation.
-- Automated job collection is not implemented yet.
-- PDF report generation is not implemented yet.
+- The API is intended for local use and lacks authentication and multi-user isolation.
 
 Do not interpret a relevance score such as `91.42` as a 91.42% probability that a job is suitable.
 
@@ -686,14 +623,6 @@ Run tests from the repository root:
 
 ```bash
 python -m pytest -v
-```
-
-Ensure `pytest.ini` contains:
-
-```ini
-[pytest]
-pythonpath = .
-testpaths = tests
 ```
 
 ## `Invalid JSON: EOF while parsing a value`
@@ -753,17 +682,19 @@ Example valid weights:
 9. Calculate hybrid relevance
        ↓
 10. Generate interview POC
+       ↓
+11. Evaluate the saved POC with Qwen
+       ↓
+12. Export a PDF report from saved records
 ```
 
 This is the current working pipeline.
 
 ---
 
-# Next Phase
+# Independent POC Evaluation
 
-## Phase 7 — Independent POC Evaluation
-
-The next implementation will introduce:
+The app evaluates a saved proposal using the analysis captured when that proposal was generated:
 
 ```text
 Generated POC
@@ -783,19 +714,13 @@ Independent Evaluation
     └── Evaluation explanation
 ```
 
-Deterministic technology coverage will be combined with the evaluator output to produce a separate POC relevance score.
+The app combines deterministic technology coverage with the evaluator output to calculate a separate POC relevance score.
 
 ---
 
 # Future Roadmap
 
 ```text
-Phase 8   SQLite persistence
-Phase 9   JobSource abstraction + HTML parser
-Phase 10  Authorized job listing search integration
-Phase 11  PDF Job Intelligence Report
-Phase 12  Labeled evaluation dataset + calibration
-Phase 13  One controlled POC revision loop
 Phase 14  Final cleanup and portfolio release
 ```
 
@@ -872,19 +797,3 @@ Any future automated job-board integration must respect the source's terms, acce
 - Added health endpoint.
 - Added Ollama connectivity.
 - Added local `OllamaClient` abstraction.
-
----
-
-# Current Development Status
-
-```text
-Phase 1  ██████████  Complete
-Phase 2  ██████████  Complete
-Phase 3  ██████████  Complete
-Phase 4  ██████████  Complete
-Phase 5  ██████████  Complete
-Phase 6  ██████████  Complete
-Phase 7  ░░░░░░░░░░  Next
-```
-
-The current stopping point is **Phase 6: Job-Specific POC Generator**.

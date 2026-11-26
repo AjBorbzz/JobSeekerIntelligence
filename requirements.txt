@@ -19,15 +19,12 @@ pluggy==1.6.0
 pydantic==2.13.5
 pydantic_core==2.46.5
 Pygments==2.21.0
+pypdf==6.21.4
 pytest==9.1.1
-reportlab==5.0.1
+reportlab==4.5.1
 soupsieve==2.9.2
 SQLAlchemy==2.0.54
 starlette==1.6.0
 typing-inspection==0.4.4
 typing_extensions==4.16.0
 uvicorn==0.53.0
-SQLAlchemy>=2.0,<2.1
-beautifulsoup4>=4.12,<5
-reportlab>=4.4,<5
-pypdf>=6.10,<7

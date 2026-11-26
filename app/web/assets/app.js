@@ -62,13 +62,14 @@ function syncControls() {
   titleField.readOnly = locked;
   submit.disabled = busy || complete || saveUncertain;
   submit.textContent = loadingSavedJob ? "Opening saved job…" : busy
-  ? (jobId ? "Analyzing…" : "Saving…")
-  : (complete ? "Analysis complete" : jobId
-    ? (openedFromSaved ? "Analyze saved job" : "Retry analysis") : "Analyze job");
-startAnother.hidden = !jobId;
+    ? (jobId ? "Analyzing…" : "Saving…")
+    : (complete ? "Analysis complete" : jobId
+      ? (openedFromSaved ? "Analyze saved job" : "Retry analysis") : "Analyze job");
+  startAnother.hidden = !jobId && !saveUncertain;
   startAnother.disabled = busy || pocBusy;
   byId("saved-job").hidden = !jobId;
   byId("saved-job-id").textContent = jobId ?? "";
+  onWorkspaceChange();
 }
 
 class HttpError extends Error {
@@ -200,13 +201,13 @@ form.addEventListener("submit", async (event) => {
       setStatus(jobMessage, "FastAPI rejected the job fields (HTTP 422). Check the title and description, then try again.", "error");
     } else {
       saveUncertain = true;
-      setStatus(jobMessage, `Could not confirm the save${suffix}. Check GET /jobs in Swagger for this posting before submitting again.`, "error");
+      setStatus(jobMessage, `Could not confirm the save${suffix}. Refresh Saved jobs to check for this posting before submitting it again.`, "error");
     }
   } finally {
-  busy = false;
-  syncPoc();
-  if (complete && openedFromSaved) void loadSavedPoc();
-}
+    busy = false;
+    syncPoc();
+    if (complete && openedFromSaved) void loadSavedPoc();
+  }
 });
 
 for (const field of [description, titleField]) {
@@ -218,7 +219,7 @@ for (const field of [description, titleField]) {
 }
 
 startAnother.addEventListener("click", () => {
-  if (busy || pocBusy || !jobId) return;
+  if (busy || pocBusy || (!jobId && !saveUncertain)) return;
   resetPoc();
   jobId = null;
   openedFromSaved = false;

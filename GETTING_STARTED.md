@@ -1,6 +1,6 @@
 # Job Intelligence — Startup Guide
 
-Step-by-step instructions for starting the local application and using its current workflow through Phase 7.
+Step-by-step instructions for starting the local application, analyzing jobs, evaluating proposals, and exporting a report.
 
 These commands target macOS with Terminal (zsh or bash). They assume the existing `job-intelligence` source code is already on your computer. This guide does not create or replace application code.
 
@@ -10,11 +10,12 @@ These commands target macOS with Terminal (zsh or bash). They assume the existin
 |---|---|---|---|
 | Ollama server | Hosts the local language and embedding models | `http://localhost:11434` | Ollama desktop app **or** `ollama serve` |
 | FastAPI application, served by Uvicorn | Runs the Job Intelligence API | `http://127.0.0.1:8000` | `python -m uvicorn app.main:app ...` |
+| Job workspace | Browser interface for saved jobs, analysis, and proposals | `http://127.0.0.1:8000/ui` | Served automatically by FastAPI |
 | Swagger UI | Browser interface for calling the API | `http://127.0.0.1:8000/docs` | Served automatically by FastAPI |
 
 You do not start FastAPI and Uvicorn separately. Uvicorn serves the FastAPI application in one process.
 
-There is currently no separate frontend, database server, Docker stack, Redis, or worker to start. Phase 8 persistence has not been implemented.
+FastAPI serves the browser workspace and initializes the local SQLite database on startup.
 
 The application uses these configured model names:
 
@@ -26,7 +27,7 @@ The application uses these configured model names:
 
 All three use the same Ollama server. You do not need three Ollama servers or three interactive model sessions. A model being installed is different from it being loaded into memory.
 
-> Current limitation: application records are stored in memory. Stopping, restarting, or auto-reloading FastAPI clears those records. Keep copies of the job descriptions and request bodies you need to reuse.
+Jobs and saved results persist in `data/job_intelligence.db` across restarts.
 
 ## 2. One-time setup: check the tools
 
@@ -182,15 +183,13 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Leave this tab running. Successful startup includes an application-startup message and the local server URL.
 
-This command intentionally omits auto-reload so editing a file will not unexpectedly erase your current in-memory session. After changing application code, restart deliberately when ready.
-
 For active development, use this alternative **instead of** the command above:
 
 ```bash
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-With `--reload`, source changes can restart the application and clear its records. Do not add multiple workers while storage is process-local: different workers would have different records.
+With `--reload`, source changes restart the application and may interrupt requests in progress.
 
 The `127.0.0.1` binding keeps the API on your own machine. The app is a development POC without production authentication or multi-user isolation.
 
@@ -218,9 +217,7 @@ curl -fsS http://127.0.0.1:8000/ollama/test
 
 Expect a response containing the configured model and generated text. The first inference may take longer while the model loads.
 
-Open the API interface:
-
-[Swagger UI](http://127.0.0.1:8000/docs)
+Open the [job workspace](http://127.0.0.1:8000/ui) to paste or reopen a job. The [Swagger UI](http://127.0.0.1:8000/docs) also exposes scoring, HTML import, and Greenhouse collection.
 
 Checkpoint: the health check succeeds, the Ollama test returns generated content, and Swagger displays the API operations.
 
@@ -297,22 +294,21 @@ Expect a structured project proposal with features, architecture, implementation
 
 ### 9.6 Evaluate the generated POC
 
-Locate the Phase 7 POC evaluation operation in Swagger. Enter the same job UUID and any request fields required by its displayed schema. Execute it after POC generation completes.
+After generation completes, call `POST /jobs/{job_id}/poc/evaluate` with the same job UUID. The operation takes an empty request body.
 
-The exact Phase 7 evaluation URL and request schema are not present in the saved Phase 6 README, so this guide does not invent them. If no evaluation operation appears, your running checkout may not contain or register Phase 7 yet.
-
-The recorded Phase 7 functionality evaluates covered, partially covered, and missing requirements, irrelevant complexity, and Python-calculated technology coverage using `qwen3:8b` for interpretation.
+`qwen3:8b` assesses coverage and unnecessary complexity. Python calculates the requirement and technology coverage scores.
 
 ### 9.7 Retrieve the stored results
 
-These documented retrieval routes are available while the current process remains alive:
+Use these routes to retrieve saved results:
 
 - `GET /jobs`
 - `GET /jobs/{job_id}`
 - `GET /jobs/{job_id}/analysis`
+- `GET /jobs/{job_id}/relevance-history`
 - `GET /jobs/{job_id}/poc`
-
-Use Swagger for any additional retrieval routes implemented by your checkout. Copy important outputs before stopping the application; persistence is still pending.
+- `GET /jobs/{job_id}/poc/evaluation`
+- `GET /jobs/{job_id}/report.pdf`
 
 ## 10. Run automated tests
 
@@ -335,17 +331,16 @@ After setup is complete, the routine is:
 3. Open Terminal in the project root.
 4. Activate the environment: `source .venv/bin/activate`.
 5. Start the app: `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`.
-6. Open [Swagger UI](http://127.0.0.1:8000/docs).
+6. Open the [job workspace](http://127.0.0.1:8000/ui) or [Swagger UI](http://127.0.0.1:8000/docs).
 7. Submit a job and follow the analysis → scoring → POC → evaluation workflow.
 
 Do not reinstall dependencies, download models, or run `ollama run` separately on every startup. The app requests inference from the shared Ollama server.
 
 ## 12. Stop the application
 
-1. Copy any important request bodies and results.
-2. Press `Ctrl+C` in the FastAPI terminal. Its in-memory records are lost.
-3. Run `deactivate` to leave that terminal's Python environment if finished.
-4. If you started Ollama with `ollama serve`, press `Ctrl+C` in its terminal when it is no longer needed. If using the desktop app, quit it through its app/menu controls instead.
+1. Press `Ctrl+C` in the FastAPI terminal. SQLite keeps saved records for the next session.
+2. Run `deactivate` to leave that terminal's Python environment if finished.
+3. If you started Ollama with `ollama serve`, press `Ctrl+C` in its terminal when it is no longer needed. If using the desktop app, quit it through its app/menu controls.
 
 Optional: use `ollama ps` to inspect loaded models and `ollama stop MODEL_NAME` to unload a specific model while leaving the Ollama server running. Unloading a model does not uninstall it.
 
@@ -365,7 +360,7 @@ Optional: use `ollama ps` to inspect loaded models and `ollama stop MODEL_NAME` 
 | Request is slow | Allow the first model load to finish. Check `ollama ps` and system memory. Run one AI request at a time and avoid loading unnecessary models. |
 | Invalid JSON / empty model output | Inspect the FastAPI traceback and Ollama response. Reachability alone does not guarantee valid structured output. The project includes an empty-response check. |
 | HTTP `422` | Read Swagger's validation response. Check enum values, required fields, valid UUIDs, and hours constraints. |
-| HTTP `404` for an earlier job | Check whether FastAPI restarted or auto-reloaded. If records were cleared, create the job again and use its new UUID. |
+| HTTP `404` for an earlier job | Check the job UUID in `GET /jobs` and confirm the running app uses the expected checkout and database. |
 | POC generation lacks analysis | Run the job analysis operation first. |
 | Evaluation lacks a POC | Complete POC generation first. |
 
@@ -377,5 +372,3 @@ Do not expose either server publicly to resolve a local connection issue.
 - [Ollama: list installed models API](https://docs.ollama.com/api/tags)
 - [Ollama: embeddings API](https://docs.ollama.com/api/embed)
 - [FastAPI: run a server manually](https://fastapi.tiangolo.com/deployment/manually/)
-
-Project-specific endpoints and payloads through Phase 6 are grounded in the saved repository README. Phase 7 availability is based on the latest recorded project milestone; its exact routes must be read from the running application's OpenAPI documentation. This guide has not been executed against your Mac or inspected against a current source checkout.

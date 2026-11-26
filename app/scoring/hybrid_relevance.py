@@ -110,15 +110,15 @@ def constraint_score(criteria: SearchCriteria, job: Job) -> tuple[float | None, 
         elif job.hours_per_week <= criteria.max_hours_per_week:
             checks.append(100.0)
             notes.append(
-                f"Hours requirement matches: {job.hours_per_week:g} <="
+                f"Hours requirement matches: {job.hours_per_week:g} <= "
                 f"{criteria.max_hours_per_week:g}." 
             )
 
         else:
             checks.append(0.0)
             notes.append(
-                f"Hours exceed requested maximum : {job.hours_per_week:g}"
-                f"{criteria.max_hours_per_week:g}"
+                f"Hours exceed requested maximum: {job.hours_per_week:g} > "
+                f"{criteria.max_hours_per_week:g}."
             )
 
     if not checks:

@@ -1,12 +1,16 @@
 from datetime import date
 from uuid import uuid4
 
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.db import init_db
+from app.db.database import create_sqlite_engine
+from app.main import app
 from app.models.schemas import JobCreate
 from app.repositories.job_repository import JobRepository
-from app.services.job_service import JobService
+from app.services.job_service import JobService, job_service
 
 
 def test_job_round_trip(job_sessions):
@@ -60,3 +64,27 @@ def test_list_jobs(job_sessions):
         job_overview="Build reliable APIs for internal business systems.",
     ))
     assert service.list_jobs() == [job]
+
+
+def test_app_startup_initializes_storage_and_preserves_jobs(tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    engine = create_sqlite_engine(data_dir / "job_intelligence.db")
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    monkeypatch.setattr(init_db, "DATA_DIR", data_dir)
+    monkeypatch.setattr(init_db, "engine", engine)
+    monkeypatch.setattr(job_service, "repository", JobRepository(sessions))
+
+    try:
+        with TestClient(app) as client:
+            assert client.get("/jobs").json() == []
+            response = client.post("/jobs/manual", json={
+                "title": "Python Developer",
+                "job_overview": "Build reliable APIs for internal business systems.",
+            })
+            assert response.status_code == 201
+            job = response.json()
+
+        with TestClient(app) as client:
+            assert client.get("/jobs").json() == [job]
+    finally:
+        engine.dispose()

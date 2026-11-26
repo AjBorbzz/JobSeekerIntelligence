@@ -18,5 +18,5 @@ def cosine_similarity(vector_a: list[float], vector_b: list[float],) -> float:
     return float(np.clip(similarity, -1.0, 1.0))
 
 def similarity_to_score(similarity: float,) -> float:
-    bounded = max(0.0, min(1,0, similarity))
+    bounded = max(0.0, min(1.0, similarity))
     return round(bounded * 100, 2)

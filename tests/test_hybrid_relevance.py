@@ -101,7 +101,13 @@ def test_work_constraints():
     score, notes = constraint_score(criteria, job)
 
     assert score == 100.0
-    assert notes
+    assert "Hours requirement matches: 40 <= 40." in notes
+
+    excessive_hours = criteria.model_copy(update={"max_hours_per_week": 35})
+    score, notes = constraint_score(excessive_hours, job)
+
+    assert score == 50.0
+    assert "Hours exceed requested maximum: 40 > 35." in notes
 
 
 def test_weighted_score():
