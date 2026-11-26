@@ -57,7 +57,7 @@ ollama pull qwen3:8b
 
 | Model | Used for |
 |---|---|
-| `gemma4:12b` | Normalizing pasted job text, analyzing jobs, and generating proposals |
+| `gemma4:12b` | Normalizing pasted job text, analyzing jobs, matching résumés, and generating proposals |
 | `nomic-embed-text:latest` | Semantic and hybrid relevance scores, including the job relevance score calculated when generating a proposal |
 | `qwen3:8b` | Evaluating how well a proposal covers the job requirements |
 
@@ -116,6 +116,17 @@ You can also open a job directly from **Recent jobs** on the analysis page.
 3. Enter a **Search query**, such as `Python backend developer`. For **Hybrid**, optionally add comma-separated **Required skills** and **Preferred skills**, select **Work types**, and enter **Maximum weekly hours**. Leave criteria you do not need blank.
 4. Click **Calculate score**. Review the score out of 100 and the displayed similarity or component scores. Use the same search criteria when comparing several jobs.
 5. Open entries in **Score history** to review past runs. Use the refresh icon to reload the history and **Load older scores** when shown.
+
+### Match a résumé or CV to a job
+
+1. Paste and analyze a job under **Analyze job**, or open an analyzed record from **Saved jobs**.
+2. Select **Match résumé** in the analysis results or open **Résumés** in the sidebar.
+3. Pick a file under **Résumé or CV file** and click **Import résumé**. The app accepts text-based PDF, DOCX, and UTF-8 TXT files up to 5 MB. Convert scanned pages to selectable text before importing them.
+4. Select the **Saved résumé** and **Saved job** to compare. Click **Compare résumé** and wait for Ollama to assess the evidence. Use **Open job analysis** if the job still needs analysis.
+5. Review **Overall match**, **Skills**, and **Experience**. Expand **Résumé evidence** to check what supported a rating, and use **Recommended improvements** to decide what to clarify or add from your real experience. A full posting provides more criteria than a title alone.
+6. Import a revised file and compare it with the same job to review the changes. Saved comparisons load automatically for the selected résumé and job. Use **Compare again** to refresh the assessment, **Download original** to retrieve the file, or **Remove** to delete the stored résumé and its comparisons.
+
+The app stores the original files, extracted text, and comparisons in its local SQLite database. Matching runs through local Ollama with `gemma4:12b`. Scores describe the evidence in the résumé for the selected job. Review the excerpts and use changes you can substantiate.
 
 ### Generate and evaluate a proof of concept
 
@@ -197,6 +208,7 @@ Implemented:
 - Structured POC generation using `gemma4:12b`.
 - Job-specific architecture, features, implementation steps, demo scenario, and acceptance criteria.
 - Independent POC evaluation using `qwen3:8b`.
+- Local résumé storage and evidence-based skill and experience matching with revision suggestions.
 - Import from pasted HTML and collect jobs through the public Greenhouse Job Board API.
 - Next.js workspace, original FastAPI UI at `/ui`, and PDF report export from saved records.
 - Synthetic evaluation dataset, shortlist calibration tools, and a single-pass POC revision CLI.
@@ -350,6 +362,12 @@ job-intelligence/
 | `POST` | `/jobs/{job_id}/semantic-relevance` | Calculate embedding similarity |
 | `POST` | `/jobs/{job_id}/relevance` | Calculate hybrid relevance |
 | `GET` | `/jobs/{job_id}/relevance-history` | Retrieve saved relevance runs |
+| `GET` | `/resumes` | List saved résumé files |
+| `POST` | `/resumes?filename=resume.pdf` | Import a résumé with a raw `application/octet-stream` request body |
+| `GET` | `/resumes/{resume_id}/file` | Download the original résumé |
+| `DELETE` | `/resumes/{resume_id}` | Remove a résumé and its saved comparisons |
+| `POST` | `/jobs/{job_id}/resume-matches/{resume_id}` | Score and save a résumé comparison for an analyzed job |
+| `GET` | `/jobs/{job_id}/resume-matches/{resume_id}` | Retrieve a saved résumé comparison |
 | `POST` | `/jobs/{job_id}/poc` | Generate a job-specific POC |
 | `GET` | `/jobs/{job_id}/poc` | Retrieve generated POC |
 | `POST` | `/jobs/{job_id}/poc/evaluate` | Evaluate the latest saved POC |

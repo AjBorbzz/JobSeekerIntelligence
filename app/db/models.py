@@ -2,7 +2,7 @@ from datetime import date
 
 from sqlalchemy import Date, Float, String, Text, Index, CheckConstraint
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import JSON, ForeignKey, Integer
+from sqlalchemy import JSON, ForeignKey, Integer, LargeBinary
 
 from app.db.database import Base
 
@@ -87,3 +87,23 @@ class ExternalJobIdentity(Base):
     job_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("jobs.id", ondelete="RESTRICT"), unique=True,
     )
+
+
+class ResumeRecord(Base):
+    __tablename__ = "resumes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    filename: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[str] = mapped_column(String(40))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    content_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    extracted_text: Mapped[str] = mapped_column(Text, deferred=True)
+
+
+class ResumeMatchRecord(Base):
+    __tablename__ = "resume_matches"
+
+    resume_id: Mapped[str] = mapped_column(ForeignKey("resumes.id", ondelete="CASCADE"), primary_key=True)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="RESTRICT"), primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSON)

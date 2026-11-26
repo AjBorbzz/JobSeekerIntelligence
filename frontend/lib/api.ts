@@ -4,14 +4,12 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(path: string, body?: object): Promise<T> {
+async function apiResponse(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(path, {
+    ...init,
     cache: "no-store",
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    method: body ? "POST" : "GET",
-    body: body ? JSON.stringify(body) : undefined,
   });
-  if (response.ok) return response.json() as Promise<T>;
+  if (response.ok) return response;
 
   const payload = await response.json().catch(() => null);
   const detail: unknown = payload?.detail;
@@ -24,6 +22,24 @@ export async function request<T>(path: string, body?: object): Promise<T> {
     throw new ApiError(422, messages.join(". "));
   }
   throw new ApiError(response.status, `Request failed (HTTP ${response.status}).`);
+}
+
+export async function request<T>(path: string, body?: object): Promise<T> {
+  const response = await apiResponse(path, body ? {
+    headers: { "Content-Type": "application/json" }, method: "POST", body: JSON.stringify(body),
+  } : undefined);
+  return response.json() as Promise<T>;
+}
+
+export async function uploadFile<T>(path: string, file: File): Promise<T> {
+  const response = await apiResponse(path, {
+    method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" },
+  });
+  return response.json() as Promise<T>;
+}
+
+export async function deleteRecord(path: string): Promise<void> {
+  await apiResponse(path, { method: "DELETE" });
 }
 
 export async function optional<T>(path: string): Promise<T | null> {

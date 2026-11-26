@@ -1,19 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, BriefcaseBusiness, ChevronRight, CircleCheck, CodeXml, FileText, FolderOpen, Layers3, RefreshCw, ScanText, Target, Upload, WifiOff } from "lucide-react";
+import { Activity, BriefcaseBusiness, ChevronRight, CircleCheck, CodeXml, FileText, FileUser, FolderOpen, Layers3, RefreshCw, ScanText, Target, Upload, WifiOff } from "lucide-react";
 import { ApiError, jobDate, jobPath, label, message, optional, request } from "@/lib/api";
 import type { Analysis, Job } from "@/lib/types";
 import { Analyze } from "./analyze";
 import { Imports } from "./imports";
 import { ProposalWorkspace } from "./proposal";
 import { Relevance } from "./relevance";
+import { ResumeWorkspace } from "./resumes";
 import { Empty, Notice, PageHeading, PanelHeader, Spinner } from "./ui";
 
 const navigation = [
   { key: "analysis", title: "Analyze job", icon: ScanText },
   { key: "jobs", title: "Saved jobs", icon: FolderOpen },
   { key: "relevance", title: "Relevance", icon: Target },
+  { key: "resumes", title: "Résumés", icon: FileUser },
   { key: "proposal", title: "Proof of concept", icon: Layers3 },
   { key: "imports", title: "Import jobs", icon: Upload },
 ] as const;
@@ -199,7 +201,7 @@ export function Workspace() {
       </header>
       <main className="main" id="main-content" tabIndex={-1}>
         {section === "analysis" && <>
-          <Analyze draft={draft} onDraft={setDraft} submit={submitDraft} retry={retryAnalysis} working={working} job={job} analysis={analysis} error={error} recovery={recovery} onRelevance={() => navigate("relevance")} />
+          <Analyze draft={draft} onDraft={setDraft} submit={submitDraft} retry={retryAnalysis} working={working} job={job} analysis={analysis} error={error} recovery={recovery} onRelevance={() => navigate("relevance")} onResume={() => navigate("resumes")} />
           <section className="panel recent-jobs">
             <PanelHeader title="Recent jobs" icon={FolderOpen} action={<button className="button small secondary" onClick={() => navigate("jobs")}>View all jobs</button>} />
             {jobsLoading && !jobs.length ? <p className="muted inline-status"><Spinner /> Loading jobs…</p> : jobsError && !jobs.length ? <Notice error>{jobsError}</Notice> : jobs.length ? (
@@ -210,6 +212,7 @@ export function Workspace() {
         {section === "jobs" && <SavedJobs jobs={jobs} loading={jobsLoading} error={jobsError} refresh={refreshJobs} onOpen={openJob} disabled={Boolean(working)} onNew={() => navigate("analysis")} />}
         {section === "imports" && <Imports onOpen={openJob} onImported={rememberJob} disabled={Boolean(working)} />}
         {section === "relevance" && <Relevance key={job?.id ?? "relevance"} job={job} ready={Boolean(analysis)} working={Boolean(working)} onJobs={() => navigate("jobs")} onAnalysis={() => navigate("analysis")} />}
+        {section === "resumes" && <ResumeWorkspace jobs={jobs} activeJob={job} onOpenJob={openJob} onNewJob={() => navigate("analysis")} jobWorking={Boolean(working)} />}
         {section === "proposal" && <ProposalWorkspace key={job?.id ?? "proposal"} job={job} ready={Boolean(analysis)} working={Boolean(working)} onJobs={() => navigate("jobs")} onAnalysis={() => navigate("analysis")} />}
       </main>
     </div>

@@ -171,12 +171,33 @@ progress { width: 100%; height: .55rem; accent-color: #397b53; }
 .imports-panel { max-width: 58rem; }
 .candidate-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .78rem 0; }
 
+.resume-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 1.25rem; align-items: start; }
+.resume-confirm-actions { margin-top: .5rem; }
+.resume-results { margin-top: 1.05rem; }
+.resume-scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+.resume-scores > div { background: #f2f7f1; border: 1px solid var(--line); border-radius: .6rem; padding: .68rem; }
+.resume-scores dt, .resume-criterion small { color: var(--muted); font-size: .85rem; }
+.resume-scores dd { margin: .22rem 0 0; color: var(--green-dark); font-size: .86rem; }
+.resume-scores strong { font-size: 1.25rem; }
+.resume-method { margin-top: .55rem; font-size: .875rem; }
+.resume-method > p { margin-top: .45rem; color: var(--muted); }
+.resume-recommendations, .resume-assessments { display: grid; gap: .7rem; margin: 0; }
+.resume-recommendations { padding-inline-start: 1.4rem; }
+.resume-assessments { list-style: none; padding: 0; }
+.resume-assessments > li { border: 1px solid var(--line); border-radius: .62rem; padding: .73rem; }
+.resume-criterion { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .35rem .7rem; }
+.resume-criterion small, .resume-criterion strong { display: block; }
+.resume-criterion .partial { background: #fff2dc; color: #754913; }
+.resume-criterion .not_evidenced { background: #edf1ee; color: #45534c; }
+.resume-assessments p, .resume-recommendations p { font-size: .91rem; color: var(--muted); margin-top: .3rem; }
+.resume-assessments details { margin-top: .4rem; font-size: .88rem; }
+
 @media (max-width: 1020px) {
   :root { --sidebar: 190px; }
   .hero h1 { font-size: clamp(2.4rem, 5vw, 3.65rem); }
 }
 @media (max-width: 860px) {
-  .analysis-grid { grid-template-columns: 1fr; }
+  .analysis-grid, .resume-grid { grid-template-columns: 1fr; }
   .results-panel > .empty-state { min-height: 12rem; }
 }
 @media (max-width: 670px) {

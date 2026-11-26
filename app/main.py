@@ -6,6 +6,7 @@ from app.api.job_collection import router as job_collection_router
 from app.api.job_imports import router as job_import_router
 from app.api.jobs import router as jobs_router
 from app.api.reports import router as reports_router
+from app.api.resumes import router as resumes_router
 from app.db.init_db import init_db
 from app.llm.client import OllamaClient
 from app.web_ui import register_web_ui
@@ -30,6 +31,7 @@ app.include_router(jobs_router)
 app.include_router(job_import_router)
 app.include_router(job_collection_router)
 app.include_router(reports_router)
+app.include_router(resumes_router)
 
 @app.get("/health")
 def health_check():

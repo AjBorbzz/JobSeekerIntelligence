@@ -7,7 +7,7 @@ const config: NextConfig = {
   devIndicators: false,
   experimental: { proxyTimeout: 300_000 },
   async rewrites() {
-    return ["/jobs/:path*", "/health", "/docs", "/openapi.json", "/ollama/test"]
+    return ["/jobs/:path*", "/resumes/:path*", "/health", "/docs", "/openapi.json", "/ollama/test"]
       .map((source) => ({ source, destination: `${api}${source}` }));
   },
 };

@@ -32,6 +32,34 @@ export interface Analysis {
   evidence: { category: string; claim: string; source_text: string }[];
 }
 
+export interface ResumeSummary {
+  id: string;
+  filename: string;
+  created_at: string;
+  size_bytes: number;
+}
+
+export interface ResumeAssessment {
+  id: string;
+  kind: "required_skill" | "preferred_skill" | "experience";
+  requirement: string;
+  status: "matched" | "partial" | "not_evidenced";
+  evidence: string[];
+  explanation: string;
+}
+
+export interface ResumeMatch {
+  resume_id: string;
+  job_id: string;
+  evaluated_at: string;
+  model: string;
+  overall_score: number;
+  skill_score: number | null;
+  experience_score: number | null;
+  assessments: ResumeAssessment[];
+  recommendations: { criterion_id: string; guidance: string }[];
+}
+
 export interface ScoreComponent {
   name: string;
   score: number;
