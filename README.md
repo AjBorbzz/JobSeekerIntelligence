@@ -1,11 +1,155 @@
 # Job Intelligence
 
-Local AI-powered job analysis, relevance scoring, and interview POC generation system built with Python, FastAPI, Pydantic, Ollama, and local embedding models.
+Local AI-powered job analysis, relevance scoring, and interview proof-of-concept (POC) generation with a Next.js workspace and a FastAPI backend.
 
 The project is designed to take a job advertisement, interpret what the employer is actually asking for, measure how relevant the job is to a user's search criteria, and generate a small proof-of-concept project that demonstrates the most important skills and business needs described in the job.
 
 > Development status: **Local UI, SQLite persistence, and the job-to-report workflow are available.**
 > The project is currently a local proof of concept and is not production-ready.
+
+[Run the app](#run-the-app-locally) · [Use the workspace](#use-the-workspace) · [API reference](#api-reference) · [Evaluation tools](#run-the-evaluation-tools) · [Troubleshooting](#troubleshooting)
+
+## Run the app locally
+
+Use Python 3.11, Node.js 20.9 or later with npm, and Ollama. Set up the checkout, dependencies, and models once. For later sessions, start Ollama, FastAPI, and Next.js in that order.
+
+### 1. Open the project directory
+
+If you already have the project, open a terminal in its root directory. To start with a fresh checkout, run the following commands.
+
+```bash
+git clone https://github.com/AjBorbzz/JobSeekerIntelligence.git job-intelligence
+cd job-intelligence
+```
+
+### 2. Install the dependencies
+
+Create and activate the Python environment. On macOS or Linux, run the following commands.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+On Windows PowerShell, use these commands instead.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+With the environment active, install the backend and frontend dependencies from the repository root.
+
+```bash
+python -m pip install -r requirements.txt
+npm --prefix frontend ci
+```
+
+### 3. Start Ollama and install the models
+
+Open the Ollama desktop app or run `ollama serve` in a separate terminal and leave it running. Use `ollama list` to see which models are installed. Pull any missing models from another terminal.
+
+```bash
+ollama pull gemma4:12b
+ollama pull nomic-embed-text
+ollama pull qwen3:8b
+```
+
+| Model | Used for |
+|---|---|
+| `gemma4:12b` | Normalizing pasted job text, analyzing jobs, and generating proposals |
+| `nomic-embed-text:latest` | Semantic and hybrid relevance scores, including the job relevance score calculated when generating a proposal |
+| `qwen3:8b` | Evaluating how well a proposal covers the job requirements |
+
+### 4. Start FastAPI
+
+From the repository root with `.venv` active, run the following command and leave the terminal open.
+
+```bash
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+FastAPI opens or initializes `data/job_intelligence.db` at startup. Open the health endpoint to confirm that it returns `"status": "ok"`. [FastAPI health](http://127.0.0.1:8000/health)
+
+### 5. Start Next.js and open the workspace
+
+In a new terminal, open the repository root and start the frontend.
+
+```bash
+npm --prefix frontend run dev
+```
+
+Open the workspace and look for **API connected** in the top bar. Click the status button to check the connection again. [Job Intelligence workspace](http://127.0.0.1:3000)
+
+If FastAPI uses a different address, copy `frontend/.env.example` to `frontend/.env.local`, set `FASTAPI_URL` to the backend address, and restart Next.js. [Frontend setup and production build](frontend/README.md)
+
+### 6. Stop or restart the app
+
+Press `Ctrl+C` in the Next.js and FastAPI terminals. If you started Ollama with `ollama serve`, press `Ctrl+C` in that terminal when you are done with Ollama. Saved records persist in SQLite. Start the services again and use **Saved jobs** to reopen a record.
+
+## Use the workspace
+
+For a first run, choose **Use an example** under **Analyze job**, analyze it, calculate a relevance score, then generate and evaluate a proposal. The sidebar lets you switch features while working with the active job.
+
+### Analyze a job
+
+1. Select **Analyze job** in the sidebar.
+2. Paste a role title or full job posting into **Role title or description**, or select **Use an example**. The field accepts 2–20,000 characters after trimming. A full posting gives the model more evidence than a title alone.
+3. Click **Analyze job**. The app saves the normalized job details first, then uses Ollama to analyze the posting. Wait for **Analysis results** to show the role summary.
+4. Review the required and preferred skills, responsibilities, and other details found in the posting. Expand **Source text** and **Supporting excerpts** when available to check the analysis against the original wording.
+5. Click **Check relevance** to score the job, or choose **Proof of concept** to start a proposal.
+
+If the job was saved and analysis failed, click **Analyze saved job** to retry on the same record. If the save could not be confirmed, click **Check saved jobs** and look for the posting before submitting the draft again.
+
+### Reopen a saved job
+
+1. Select **Saved jobs**. Use **Filter by title or company** to find the posting. Click **Refresh** to reload the library.
+2. Click the job row. The workspace opens **Analyze job**, selects that record as the active job, and loads its saved analysis.
+3. If the job has no analysis yet, click **Analyze saved job**. Use **Relevance** or **Proof of concept** to view saved results for the active job.
+
+You can also open a job directly from **Recent jobs** on the analysis page.
+
+### Score job relevance
+
+1. Open a saved job with an analysis and select **Relevance**.
+2. Choose **Hybrid** to combine semantic similarity with role, skill, and work-constraint checks. Choose **Semantic** to compare the search query with the analyzed job using embeddings.
+3. Enter a **Search query**, such as `Python backend developer`. For **Hybrid**, optionally add comma-separated **Required skills** and **Preferred skills**, select **Work types**, and enter **Maximum weekly hours**. Leave criteria you do not need blank.
+4. Click **Calculate score**. Review the score out of 100 and the displayed similarity or component scores. Use the same search criteria when comparing several jobs.
+5. Open entries in **Score history** to review past runs. Use the refresh icon to reload the history and **Load older scores** when shown.
+
+### Generate and evaluate a proof of concept
+
+1. Open an analyzed job and select **Proof of concept**.
+2. Enter a **Search focus** and choose **Mini**, **Small**, or **Medium** under **Maximum complexity**. Click **Generate proposal**. If a saved proposal already appears, start with the next step.
+3. Review the proposal’s objective, features, architecture, implementation steps, demo scenario, and acceptance criteria. Use the proposal as a plan for a project you can build and demonstrate.
+4. Click **Evaluate proposal**. Review **Coverage evaluation** for strengths, gaps, and unnecessary complexity. Expand **Requirement evidence** to see the explanation and supporting proposal excerpts for each requirement.
+5. Use **Refresh results** to reload the saved proposal and evaluation, especially after an interrupted request.
+
+### Download a PDF report
+
+1. Open a saved job and select **Proof of concept**.
+2. Click **Download PDF** and open the downloaded file. You can export at any stage. The report uses saved job facts and adds the analysis, most recent proposal, and its linked evaluation when available.
+3. To include a proposal and evaluation, save both first and download the report again. With a proposal, the report shows the job relevance score recorded when that proposal was generated. Use **Score history** in the workspace for separately calculated scores.
+
+### Import a job from HTML
+
+1. Select **Import jobs** and choose **Pasted HTML**.
+2. Copy the posting’s HTML source into **Job posting HTML**. Select **JSON-LD JobPosting** for HTML containing `JobPosting` structured data or **Example HTML format** for markup using the repository’s `data-job-*` attributes. [JSON-LD example](tests/fixtures/jsonld_job.html) · [Example HTML format](tests/fixtures/example_job.html)
+3. For HTML with multiple `JobPosting` entries, enter the **Job index**, starting at `0`. If there is a single entry, leave the index blank. Add the original **Source URL** if you have it.
+4. Click **Import posting**, review any import warnings, and click **Open saved job**. Click **Analyze saved job** to run the analysis when you are ready.
+
+### Search and import from Greenhouse
+
+1. Open a public Greenhouse board you want to search and find the company slug in its URL. For example, enter `company-name` as the **Board token** for `https://job-boards.greenhouse.io/company-name`.
+2. In **Import jobs**, choose **Greenhouse**. Enter the board token and a **Search query**, then click **Search board**. The backend searches the specified board for the query terms in job titles and descriptions.
+3. Choose a result and click **Import**. If that posting is already in your library, the app returns its existing record. If the app reports a collection cooldown, wait before retrying.
+4. Click **Open saved job**, review the imported details and any warnings, and click **Analyze saved job** to continue.
+
+### Use the API
+
+1. Open **API documentation** in the workspace sidebar or go directly to FastAPI’s Swagger UI. The original FastAPI workspace is also available at `/ui`. [Swagger UI](http://127.0.0.1:8000/docs) · [Original workspace](http://127.0.0.1:8000/ui)
+2. Expand the endpoint you want, click **Try it out**, fill in the required fields, and click **Execute**.
+3. For a full workflow, start with `POST /jobs/manual`. Copy the returned `id` into the `job_id` field of later requests for analysis, scoring, proposals, evaluation, and PDF export. [API reference](#api-reference) · [Example requests](#example-workflow)
 
 ---
 
@@ -54,7 +198,7 @@ Implemented:
 - Job-specific architecture, features, implementation steps, demo scenario, and acceptance criteria.
 - Independent POC evaluation using `qwen3:8b`.
 - Import from pasted HTML and collect jobs through the public Greenhouse Job Board API.
-- Browser workspace at `/ui` and PDF report export from saved records.
+- Next.js workspace, original FastAPI UI at `/ui`, and PDF report export from saved records.
 - Synthetic evaluation dataset, shortlist calibration tools, and a single-pass POC revision CLI.
 - Unit tests that avoid live Ollama calls by using dependency injection and fake clients.
 
@@ -128,6 +272,7 @@ The application deliberately divides responsibilities:
 |---|---|
 | Python 3.11 | Application language |
 | FastAPI | REST API |
+| Next.js and React | Browser workspace |
 | Uvicorn | Development ASGI server |
 | Pydantic | Domain validation and structured LLM output |
 | Ollama | Local LLM and embedding runtime |
@@ -158,7 +303,8 @@ job-intelligence/
 │   ├── scoring/        # Relevance calculations
 │   ├── services/       # Workflow orchestration
 │   ├── sources/        # HTML and Greenhouse adapters
-│   └── web/            # Browser workspace and assets
+│   └── web/            # Original FastAPI UI and assets
+├── frontend/           # Next.js workspace
 ├── tests/              # Automated tests and fixtures
 ├── requirements.txt
 └── README.md
@@ -187,75 +333,6 @@ job-intelligence/
 
 ---
 
-# Installation
-
-## 1. Clone the repository
-
-```bash
-git clone <repository-url>
-cd job-intelligence
-```
-
-## 2. Create a virtual environment
-
-macOS/Linux:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Windows PowerShell:
-
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-```
-
-## 3. Install dependencies
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-## 4. Verify Ollama models
-
-```bash
-ollama list
-```
-
-The current implementation requires:
-
-```text
-gemma4:12b
-nomic-embed-text:latest
-qwen3:8b
-```
-
-Pull them if necessary:
-
-```bash
-ollama pull gemma4:12b
-ollama pull nomic-embed-text
-ollama pull qwen3:8b
-```
-
----
-
-# Running the Application
-
-Start FastAPI from the repository root:
-
-```bash
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-The server initializes SQLite on startup. The Next.js workspace in `frontend/` connects to this server and runs at `http://127.0.0.1:3000`. See the [frontend setup guide](frontend/README.md).
-
-FastAPI also serves the [original workspace](http://127.0.0.1:8000/ui) and [Swagger UI](http://127.0.0.1:8000/docs). For the local API workflow, see [Getting started](GETTING_STARTED.md).
-
----
-
 # API Reference
 
 | Method | Endpoint | Description |
@@ -279,6 +356,8 @@ FastAPI also serves the [original workspace](http://127.0.0.1:8000/ui) and [Swag
 | `GET` | `/jobs/{job_id}/poc/evaluation` | Retrieve the latest proposal's evaluation |
 | `GET` | `/jobs/{job_id}/report.pdf` | Download a report from saved records |
 
+To export an earlier saved proposal, supply its positive integer `proposal_id` as a query parameter on the PDF endpoint. The report uses that proposal’s analysis and evaluation.
+
 ---
 
 # Example Workflow
@@ -289,7 +368,15 @@ FastAPI also serves the [original workspace](http://127.0.0.1:8000/ui) and [Swag
 POST /jobs/manual
 ```
 
-Example body:
+Supply raw text to normalize it with Ollama.
+
+```json
+{
+  "text": "ML Engineer"
+}
+```
+
+You can also supply structured job fields directly.
 
 ```json
 {
@@ -563,7 +650,7 @@ Independent POC evaluation
 
 ## Project scope remains deliberately small
 
-The project does not currently require LangChain, CrewAI, AutoGen, Redis, Celery, Kubernetes, React, or a vector database.
+The app runs with FastAPI, Next.js, local Ollama models, and SQLite.
 
 ---
 
@@ -598,6 +685,89 @@ Current tests cover:
 
 Normal unit tests should not depend on a running Ollama server. Production clients are replaced with fake clients during unit testing.
 
+Check the Next.js frontend from the repository root with the following commands.
+
+```bash
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+```
+
+## Run the evaluation tools
+
+Run these commands from the repository root with the Python environment active. These tools report on a small synthetic benchmark and run separately from the workspace. The shell examples below use Bash or Zsh.
+
+### Try the benchmark offline
+
+1. Validate the default dataset and review its development and held-out case counts.
+
+   ```bash
+   python -m app.evaluation.dataset
+   ```
+
+2. Generate demo predictions and score them. This uses fixture-derived data to exercise the scorer and produces extraction, ranking, and POC coverage metrics.
+
+   ```bash
+   mkdir -p eval_runs/readme-demo
+   python -m app.evaluation.score_run --make-demo > eval_runs/readme-demo/predictions.json
+   python -m app.evaluation.score_run --predictions eval_runs/readme-demo/predictions.json
+   ```
+
+### Capture, calibrate, and check a live baseline
+
+1. Start Ollama with the configured models and use a fresh output directory. Capture a development run with the application's existing hybrid scorer. The model and revision flags record the configuration in the run. Keep the same terminal for the remaining commands so `run_dir` stays set.
+
+   ```bash
+   run_dir=eval_runs/first-pass
+   mkdir -p "$run_dir"
+   python -m app.evaluation.capture_baseline \
+     --run-id local-baseline \
+     --ranker app.services.hybrid_relevance_service:hybrid_relevance_service.calculate \
+     --analyzer-model gemma4:12b \
+     --embedding-model nomic-embed-text:latest \
+     --evaluator-model qwen3:8b \
+     --revision "$(git rev-parse HEAD)" \
+     --out "$run_dir/dev.json"
+   ```
+
+2. Score the saved predictions and calibrate a candidate shortlist threshold once the development run reports `complete=True`.
+
+   ```bash
+   python -m app.evaluation.score_run --predictions "$run_dir/dev.json"
+   python -m app.evaluation.calibrate_shortlist \
+     --predictions "$run_dir/dev.json" --out "$run_dir/calibration.json"
+   ```
+
+3. Review the candidate threshold in `calibration.json`. Record the file's SHA-256 before running the held-out cases. Confirm the Python version, code revision, and models match the baseline before using `--confirm-config`.
+
+   ```bash
+   frozen_sha=$(python -c 'import hashlib, pathlib, sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())' "$run_dir/calibration.json")
+   python -m app.evaluation.check_holdout \
+     --baseline "$run_dir/dev.json" \
+     --calibration "$run_dir/calibration.json" \
+     --frozen-sha256 "$frozen_sha" \
+     --capture --confirm-config --run-id local-holdout \
+     --predictions-out "$run_dir/holdout-predictions.json" \
+     --out "$run_dir/holdout-report.json"
+   ```
+
+4. Read `holdout-report.json` for the status, checks, and per-job decisions. To score the same held-out predictions again without inference, repeat the command with `--predictions "$run_dir/holdout-predictions.json"` in place of `--capture`, `--confirm-config`, `--run-id`, and `--predictions-out`. Choose a fresh output filename.
+
+### Try a single proposal revision
+
+1. In the workspace, generate and evaluate a proposal, then download its PDF. Copy the job UUID from the first page and the numeric **Proposal id** from **Provenance and limitations**.
+2. With Ollama running, replace the placeholders below and choose a new JSON output path.
+
+   ```bash
+   mkdir -p eval_runs
+   python -m app.evaluation.revise_poc \
+     --job-id 'JOB_UUID_FROM_REPORT' \
+     --proposal-id 'PROPOSAL_ID_FROM_REPORT' \
+     --revision-model gemma4:12b \
+     --out eval_runs/proposal-revision.json
+   ```
+
+3. Open the JSON report to review the selected gap, proposed edit, and comparison when a candidate is produced. The command writes a review report and reads the saved proposal and evaluation from SQLite.
+
 ---
 
 # Current Storage Model
@@ -618,6 +788,15 @@ Do not interpret a relevance score such as `91.42` as a 91.42% probability that 
 ---
 
 # Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| The workspace shows **API offline** | Open `/health` on FastAPI, confirm `FASTAPI_URL` if you use a custom address, and click the connection button again. |
+| Normalization, analysis, scoring, or evaluation fails | Confirm Ollama is running and check the relevant model with `ollama list`. For normalization and analysis, use `/ollama/test` in Swagger to check the Gemma connection. |
+| **Analyze job** is disabled | Enter 2–20,000 characters of text and wait for any current operation to finish. If a save is unconfirmed, check **Saved jobs** first. |
+| **Calculate score** or **Generate proposal** is disabled | Open the target job, complete its analysis, and enter at least two characters for the query or search focus. For a proposal, check whether one is already saved. |
+| Proposal evaluation fails for a title-only job | A proposal evaluation needs requirements to assess. Paste the fuller posting, analyze it, and generate a new proposal for that record. |
+| HTML import reports multiple postings | Choose **JSON-LD JobPosting** and provide the zero-based **Job index** for the posting you want. |
 
 ## `ModuleNotFoundError: No module named 'app'`
 
