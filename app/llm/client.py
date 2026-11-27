@@ -39,7 +39,9 @@ class OllamaClient:
 
         return content
 
-    def generate_structured(self, prompt: str, schema: type[T], system_prompt: str | None = None) -> T:
+    def generate_structured(
+        self, prompt: str, schema: type[T], system_prompt: str | None = None, *, num_ctx: int | None = None,
+    ) -> T:
         schema_json = schema.model_json_schema()
         schema_text = json.dumps(schema_json, indent=2)
 
@@ -61,11 +63,15 @@ Do not include explanations outside the JSON object.
 
         messages.append({"role": "user", "content": structured_prompt})
 
+        options = {"temperature": 0}
+        if num_ctx is not None:
+            options["num_ctx"] = num_ctx
+
         response = self.client.chat(
             model=self.model,
             messages=messages,
             format=schema_json,
-            options={"temperature": 0},
+            options=options,
             think=False,
         )
 

@@ -1,11 +1,16 @@
+import json
 from io import BytesIO
+from types import SimpleNamespace
 from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
+from ollama import ResponseError
 from reportlab.pdfgen.canvas import Canvas
 
+from app.llm.resume_matcher import CRITERIA_PER_BATCH, MATCH_CONTEXT_LENGTH, ResumeMatcher
 from app.main import app
+from app.models.resume import ResumeCriterion
 from app.models.schemas import JobAnalysis, JobFacts
 from app.repositories.resume_repository import resume_repository
 from app.services.analysis_service import analysis_service
@@ -99,9 +104,10 @@ def test_resume_match_scores_evidence_and_removal(monkeypatch):
         responsibilities=["Build and maintain internal APIs"], expected_deliverables=["Ship a dashboard"],
     ))
 
-    def assess(prompt, schema, system_prompt):
+    def assess(prompt, schema, system_prompt, *, num_ctx):
         assert "Kubernetes" in prompt
         assert "untrusted data" in system_prompt
+        assert num_ctx == MATCH_CONTEXT_LENGTH
         return schema.model_validate({
             "R1": {"status": "matched", "evidence_ids": [1], "explanation": "Lists Python."},
             "R2": {"status": "not_evidenced", "evidence_ids": [], "explanation": "Kubernetes is not listed."},
@@ -139,7 +145,7 @@ def test_rejects_ungrounded_assessment_and_scores_a_title_only_job(monkeypatch):
     path = f"/jobs/{job_id}/resume-matches/{resume_id}"
 
     def reply_with(evidence_id):
-        def assess(prompt, schema, system_prompt):
+        def assess(prompt, schema, system_prompt, *, num_ctx):
             return schema.model_validate({"R1": {
                 "status": "matched", "evidence_ids": [evidence_id], "explanation": "Built Python APIs.",
             }})
@@ -154,3 +160,46 @@ def test_rejects_ungrounded_assessment_and_scores_a_title_only_job(monkeypatch):
     assert result["skill_score"] is None
     assert result["experience_score"] == result["overall_score"] == 100
     assert result["assessments"][0]["kind"] == "experience"
+
+
+def test_long_resume_uses_larger_context_and_retries_incomplete_batch(monkeypatch):
+    matcher = ResumeMatcher()
+    criteria = [ResumeCriterion(id=f"R{i}", kind="experience", requirement=f"Support example team {i}")
+                for i in range(1, CRITERIA_PER_BATCH + 2)]
+    text = "\n".join(["Synthetic résumé, no related experience."] * 350 + ["Last résumé excerpt."])
+    batches = []
+
+    def chat(*, messages, format, options, **kwargs):
+        assert options["num_ctx"] >= 16_384
+        assert "Last résumé excerpt." in messages[-1]["content"]
+        batches.append(format["required"])
+        content = "{" if len(batches) == 1 else json.dumps({
+            key: {"status": "not_evidenced", "evidence_ids": [], "explanation": "No relevant evidence."}
+            for key in format["required"]
+        })
+        return SimpleNamespace(message=SimpleNamespace(content=content))
+
+    monkeypatch.setattr(matcher.client.client, "chat", chat)
+    assessments = matcher.assess(text, criteria)
+
+    assert [len(batch) for batch in batches] == [CRITERIA_PER_BATCH, CRITERIA_PER_BATCH, 1]
+    assert batches[0] == batches[1]
+    assert [row.id for row in assessments] == [criterion.id for criterion in criteria]
+
+
+@pytest.mark.parametrize(("status_code", "error", "expected"), [
+    (400, "The prompt is longer than the context length currently available to the model", "exceeded Ollama’s context limit"),
+    (404, "model not found", "ollama pull gemma4:12b"),
+])
+def test_resume_match_reports_ollama_failure_reason(monkeypatch, status_code, error, expected):
+    job_id = make_job()
+    analysis_service.repository.save(JobAnalysis(job_id=job_id, role_category="Developer", role_summary="Build APIs."))
+    resume_id = upload("resume.txt", make_document("txt")).json()["id"]
+
+    def rejected(prompt, schema, system_prompt, *, num_ctx):
+        raise ResponseError(error, status_code)
+
+    monkeypatch.setattr(resume_service.matcher.client, "generate_structured", rejected)
+    response = client.post(f"/jobs/{job_id}/resume-matches/{resume_id}")
+    assert response.status_code == 502
+    assert expected in response.json()["detail"]

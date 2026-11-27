@@ -98,7 +98,15 @@ def match_resume(job_id: UUID, resume_id: UUID, response: Response) -> ResumeMat
         raise HTTPException(422, str(exc)) from exc
     except (ConnectionError, httpx.RequestError) as exc:
         raise HTTPException(503, "Cannot reach Ollama. Start it and try again.") from exc
-    except (OllamaStructuredOutputError, ResponseError) as exc:
-        raise HTTPException(502, "Ollama could not complete the match. Check that gemma4:12b is available and retry.") from exc
+    except ResponseError as exc:
+        if exc.status_code == 404:
+            detail = "Ollama could not find gemma4:12b. Run `ollama pull gemma4:12b` and try again."
+        elif "context length" in exc.error.casefold():
+            detail = "The résumé and job criteria exceeded Ollama’s context limit. Try a shorter résumé or a more focused posting."
+        else:
+            detail = "Ollama rejected the comparison request. Check the Ollama server log for the reason."
+        raise HTTPException(502, detail) from None
+    except OllamaStructuredOutputError:
+        raise HTTPException(502, "Ollama returned an incomplete or invalid comparison. Retry the comparison.") from None
     response.headers.update(PRIVATE_HEADERS)
     return result

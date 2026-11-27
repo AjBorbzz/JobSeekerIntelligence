@@ -79,7 +79,7 @@ In a new terminal, open the repository root and start the frontend.
 npm --prefix frontend run dev
 ```
 
-Open the workspace and look for **API connected** in the top bar. Click the status button to check the connection again. [Job Intelligence workspace](http://127.0.0.1:3000)
+Open the workspace and look for **API connected** in the top bar. Click the status button to check the connection again. Select **Overview** in the sidebar to explore the app’s capabilities and an example workflow. [Job Intelligence workspace](http://127.0.0.1:3000) · [Feature overview](http://127.0.0.1:3000/overview)
 
 If FastAPI uses a different address, copy `frontend/.env.example` to `frontend/.env.local`, set `FASTAPI_URL` to the backend address, and restart Next.js. [Frontend setup and production build](frontend/README.md)
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, BriefcaseBusiness, ChevronRight, CircleCheck, CodeXml, FileText, FileUser, FolderOpen, Layers3, RefreshCw, ScanText, Target, Upload, WifiOff } from "lucide-react";
+import Link from "next/link";
+import { Activity, BriefcaseBusiness, ChevronRight, CircleCheck, CodeXml, FileText, FileUser, FolderOpen, Info, Layers3, RefreshCw, ScanText, Target, Upload, WifiOff } from "lucide-react";
 import { ApiError, jobDate, jobPath, label, message, optional, request } from "@/lib/api";
 import type { Analysis, Job } from "@/lib/types";
 import { Analyze } from "./analyze";
@@ -178,6 +179,7 @@ export function Workspace() {
         <span>Job Intelligence</span>
       </a>
       <nav aria-label="Workspace" className="main-nav">
+        <Link href="/overview"><Info size={19} strokeWidth={1.8} aria-hidden="true" /><span>Overview</span></Link>
         {navigation.map(({ key, title, icon: Icon }) => (
           <a key={key} href={`#${key}`} aria-current={key === section ? "page" : undefined} onClick={(event) => { event.preventDefault(); navigate(key); }}>
             <Icon size={19} strokeWidth={1.8} /><span>{title}</span>
